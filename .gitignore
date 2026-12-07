@@ -1,0 +1,13 @@
+.env
+*.key
+*.pem
+__pycache__/
+.netlify/
+.claude/
+.DS_Store
+Thumbs.db
+# phone originals: convert to JPG first
+*.heic
+*.HEIC
+*.mov
+*.MOV

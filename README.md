@@ -22,6 +22,15 @@ python -m http.server 8000
 
 Then open http://localhost:8000. No build step; the folder deploys to Netlify as is.
 
+Code check: open http://localhost:8000/tests/selftest.html and every line should say PASS.
+
+## Privacy and security
+
+- Photos are processed in the page and never uploaded. Saved counts stay in the browser (IndexedDB).
+- `netlify.toml` sets a Content-Security-Policy that blocks the page from sending data to other sites. It has to allow `'unsafe-eval'` because OpenCV.js needs it.
+- OpenCV.js is loaded from docs.opencv.org, so that server sees a visitor's IP address (not their photos).
+- `scripts/strip_metadata.py` removes location and camera data from test photos before they are published.
+
 ## Limits
 
 US penny, nickel, dime and quarter only. Needs a plain background and a top-down photo. Assumes the largest silver coin is a quarter unless changed.

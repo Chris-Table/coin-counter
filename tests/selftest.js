@@ -1,0 +1,45 @@
+// Regression checks on drawn coins.
+import { cvReady, findCoins } from '../js/pipeline.js';
+import { COINS, nameCoins, tally } from '../js/coins.js';
+
+const PAINT = { penny: '#a8623a', nickel: '#a9a9a4', dime: '#b4b4b0', quarter: '#9d9d99' };
+const LIGHT = '#ece9e2';
+const spread = [['penny', 150, 150], ['penny', 350, 150], ['nickel', 550, 150],
+  ['dime', 750, 150], ['quarter', 200, 400], ['quarter', 500, 400]];
+const touching = [['quarter', 300, 300], ['quarter', 419, 300], ['dime', 600, 500], ['penny', 691, 500]];
+
+const box = (g, ...rect) => { g.fillStyle = '#555'; g.fillRect(...rect); };
+const cases = [
+  ['light background', LIGHT, spread],
+  ['dark background', '#1d2733', spread],
+  ['touching coins', LIGHT, touching],
+  ['a key in frame', LIGHT, spread, (g) => box(g, 650, 450, 260, 40)],
+  ['an L-shaped object', LIGHT, spread, (g) => { box(g, 650, 400, 90, 280); box(g, 650, 590, 280, 90); }],
+  ['empty sheet', LIGHT, []],
+];
+
+function run([name, background, coins, extra]) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1000;
+  canvas.height = 750;
+  const g = canvas.getContext('2d');
+  g.fillStyle = background;
+  g.fillRect(0, 0, 1000, 750);
+  for (const [type, x, y] of coins) {
+    g.fillStyle = PAINT[type];
+    g.beginPath();
+    g.arc(x, y, COINS[type].mm * 2.5, 0, 2 * Math.PI);
+    g.fill();
+  }
+  extra?.(g);
+  const { circles, mask } = findCoins(canvas);
+  mask.delete();
+  const got = tally(nameCoins(canvas, circles));
+  const want = tally(coins.map(([type]) => ({ type })));
+  const pass = JSON.stringify(got) === JSON.stringify(want);
+  return `${pass ? 'PASS' : 'FAIL'}  ${name}: ${got.number} coins, ${got.cents}c (want ${want.number}, ${want.cents}c)`;
+}
+
+cvReady()
+  .then(() => { document.getElementById('out').textContent = cases.map(run).join('\n'); })
+  .catch((e) => { document.getElementById('out').textContent = `FAIL  ${e.message || e}`; });

@@ -27,7 +27,14 @@ async function main() {
   const labels = await (await fetch('tests/labels.json')).json();
   if (!labels.length) {
     $('summary').textContent = 'No test photos have been added yet.';
+    $('failures').textContent = 'Nothing to show until there are test photos.';
     return;
+  }
+  // A typo such as "quarters" would silently score as zero, so check the labels.
+  const allowed = ['file', 'note', ...Object.keys(COINS)];
+  for (const label of labels) {
+    const bad = Object.keys(label).find((k) => !allowed.includes(k));
+    if (bad || !label.file) throw new Error(`bad entry in labels.json: ${bad || 'missing "file"'}`);
   }
   await cvReady();
 
@@ -44,6 +51,7 @@ async function main() {
   }
 
   const n = results.length;
+  if (!n) throw new Error('none of the listed photos could be loaded');
   const pct = (k) => `${k} of ${n} (${Math.round((100 * k) / n)}%)`;
   const countRight = results.filter((r) => r.got.number === r.want.number).length;
   const valueRight = results.filter((r) => r.got.cents === r.want.cents).length;

@@ -6,13 +6,15 @@
 const MAX_SIDE = 1000;   // photos are shrunk to this before processing
 const ROUND_ENOUGH = 0.8; // circularity: 1.0 is a perfect circle
 
-export function cvReady() {
-  return new Promise((resolve) => {
+export function cvReady(timeoutMs = 60000) {
+  const deadline = Date.now() + timeoutMs;
+  return new Promise((resolve, reject) => {
     const check = () => {
       if (window.cv && window.cv.Mat) resolve();
       else if (window.cv && typeof window.cv.then === 'function') {
         window.cv.then((m) => { delete m.then; window.cv = m; resolve(); });
-      } else setTimeout(check, 50);
+      } else if (Date.now() > deadline) reject(new Error('The vision library did not load.'));
+      else setTimeout(check, 50);
     };
     check();
   });
@@ -54,10 +56,10 @@ function makeMask(rgba, sensitivity) {
   cv.GaussianBlur(diff, diff, new cv.Size(5, 5), 0);
 
   const mask = new cv.Mat();
-  // Otsu picks a threshold. It is capped so faint silver coins are not lost
-  // when much stronger copper coins are in the same photo.
+  // Otsu picks a threshold. It is capped low so faint silver coins on white
+  // paper are not lost when darker objects are in the same photo.
   const otsu = cv.threshold(diff, mask, 0, 255, cv.THRESH_BINARY + cv.THRESH_OTSU);
-  const t = Math.min(Math.max(otsu, 25), 60) * sensitivity;
+  const t = Math.min(Math.max(otsu, 25), 40) * sensitivity;
   cv.threshold(diff, mask, t, 255, cv.THRESH_BINARY);
 
   const kernel = cv.getStructuringElement(cv.MORPH_ELLIPSE, new cv.Size(5, 5));
@@ -70,30 +72,54 @@ function makeMask(rgba, sensitivity) {
 
 // Touching coins form one blob. The distance transform peaks at each coin's
 // center, so thresholding it pulls the centers apart again.
-function splitBlob(contours, index, mask) {
-  const blob = cv.Mat.zeros(mask.rows, mask.cols, cv.CV_8UC1);
-  cv.drawContours(blob, contours, index, new cv.Scalar(255), -1);
+// Works inside the blob's bounding box only, which keeps busy photos fast.
+function splitBlob(contour) {
+  const box = cv.boundingRect(contour);
+  const blob = cv.Mat.zeros(box.height + 2, box.width + 2, cv.CV_8UC1); // 1px black border
   const dist = new cv.Mat();
-  cv.distanceTransform(blob, dist, cv.DIST_L2, 5);
-  const max = cv.minMaxLoc(dist).maxVal;
-
   const cores = new cv.Mat();
-  cv.threshold(dist, cores, 0.65 * max, 255, cv.THRESH_BINARY);
-  cores.convertTo(cores, cv.CV_8U);
   const parts = new cv.MatVector();
   const hierarchy = new cv.Mat();
-  cv.findContours(cores, parts, hierarchy, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE);
+  const one = new cv.MatVector();
+  const none = new cv.Mat();
+  one.push_back(contour);
+  try {
+    cv.drawContours(blob, one, 0, new cv.Scalar(255), -1, cv.LINE_8, none, 0,
+      new cv.Point(1 - box.x, 1 - box.y));
+    cv.distanceTransform(blob, dist, cv.DIST_L2, 5);
+    cv.threshold(dist, cores, 0.65 * cv.minMaxLoc(dist).maxVal, 255, cv.THRESH_BINARY);
+    cores.convertTo(cores, cv.CV_8U);
+    cv.findContours(cores, parts, hierarchy, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE);
 
-  const circles = [];
-  for (let i = 0; i < parts.size(); i++) {
-    const only = cv.Mat.zeros(mask.rows, mask.cols, cv.CV_8UC1);
-    cv.drawContours(only, parts, i, new cv.Scalar(255), -1);
-    const peak = cv.minMaxLoc(dist, only);
-    circles.push({ x: peak.maxLoc.x, y: peak.maxLoc.y, r: peak.maxVal });
-    only.delete();
+    const circles = [];
+    for (let i = 0; i < parts.size(); i++) {
+      const only = cv.Mat.zeros(blob.rows, blob.cols, cv.CV_8UC1);
+      cv.drawContours(only, parts, i, new cv.Scalar(255), -1);
+      const peak = cv.minMaxLoc(dist, only);
+      circles.push({ x: peak.maxLoc.x + box.x - 1, y: peak.maxLoc.y + box.y - 1, r: peak.maxVal });
+      only.delete();
+    }
+    return circles;
+  } finally {
+    [blob, dist, cores, parts, hierarchy, one, none].forEach((m) => m.delete());
   }
-  [blob, dist, cores, parts, hierarchy].forEach((m) => m.delete());
-  return circles;
+}
+
+// Returns the circle for one outline, several if coins touch, or none.
+function coinsInContour(contour, minR) {
+  const area = cv.contourArea(contour);
+  if (area < Math.PI * minR * minR) return []; // too small to be a coin
+
+  const parts = splitBlob(contour).filter((p) => p.r >= minR);
+  // Touching coins: the circles together should cover about the same area as the blob.
+  const covered = parts.reduce((a, p) => a + Math.PI * p.r * p.r, 0) / area;
+  if (parts.length > 1 && covered > 0.75 && covered < 1.2) return parts;
+
+  const perimeter = cv.arcLength(contour, true);
+  const circularity = (4 * Math.PI * area) / (perimeter * perimeter);
+  if (circularity < ROUND_ENOUGH) return []; // a key, a shadow, a finger
+  const m = cv.moments(contour);
+  return [{ x: m.m10 / m.m00, y: m.m01 / m.m00, r: Math.sqrt(area / Math.PI) }];
 }
 
 // Returns { circles: [{x, y, r}], mask: Mat }. The caller deletes the mask.
@@ -102,25 +128,17 @@ export function findCoins(canvas, sensitivity = 1) {
   const mask = makeMask(rgba, sensitivity);
   const contours = new cv.MatVector();
   const hierarchy = new cv.Mat();
-  cv.findContours(mask, contours, hierarchy, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE);
-
-  const minR = 0.02 * Math.max(canvas.width, canvas.height);
-  const circles = [];
-  for (let i = 0; i < contours.size(); i++) {
-    const c = contours.get(i);
-    const area = cv.contourArea(c);
-    const perimeter = cv.arcLength(c, true);
-    c.delete();
-    if (area < Math.PI * minR * minR) continue; // too small to be a coin
-
-    const circularity = (4 * Math.PI * area) / (perimeter * perimeter);
-    const found = splitBlob(contours, i, mask).filter((p) => p.r >= minR);
-    if (found.length > 1) circles.push(...found);
-    else if (circularity >= ROUND_ENOUGH) {
-      const m = cv.moments(contours.get(i));
-      circles.push({ x: m.m10 / m.m00, y: m.m01 / m.m00, r: Math.sqrt(area / Math.PI) });
-    } // otherwise it is not round (a key, a shadow, a finger): ignore it
+  try {
+    cv.findContours(mask, contours, hierarchy, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE);
+    const minR = 0.02 * Math.max(canvas.width, canvas.height);
+    const circles = [];
+    for (let i = 0; i < contours.size(); i++) {
+      const contour = contours.get(i); // a new Mat every call, so delete it
+      circles.push(...coinsInContour(contour, minR));
+      contour.delete();
+    }
+    return { circles, mask };
+  } finally {
+    [rgba, contours, hierarchy].forEach((m) => m.delete());
   }
-  [rgba, contours, hierarchy].forEach((m) => m.delete());
-  return { circles, mask };
 }

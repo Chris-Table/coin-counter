@@ -9,12 +9,21 @@ let hasPhoto = false;
 
 function analyze() {
   if (!hasPhoto) return;
-  const { circles, mask } = findCoins(source, Number($('sensitivity').value));
-  cv.imshow($('mask'), mask);
-  mask.delete();
-  coins = nameCoins(source, circles, $('largest').value);
-  draw();
+  try {
+    const { circles, mask } = findCoins(source, Number($('sensitivity').value));
+    cv.imshow($('mask'), mask);
+    mask.delete();
+    coins = nameCoins(source, circles, $('largest').value);
+    draw();
+    $('status').textContent = 'Ready. Your photos stay on this device.';
+  } catch (error) {
+    console.error(error);
+    $('results').hidden = true;
+    $('status').textContent = 'Could not process that photo. Try another one.';
+  }
 }
+
+const plural = (coin, n) => (n === 1 ? coin : coin === 'penny' ? 'pennies' : `${coin}s`);
 
 function draw() {
   const canvas = $('result');
@@ -42,7 +51,7 @@ function draw() {
   const t = tally(coins);
   $('total').textContent = dollars(t.cents);
   $('breakdown').textContent = t.number
-    ? Object.entries(t.counts).map(([k, n]) => `${n} ${k}`).join(' · ')
+    ? Object.entries(t.counts).map(([k, n]) => `${n} ${plural(k, n)}`).join(' · ')
     : 'No coins found. Use a plain background, or move the sensitivity slider.';
   $('results').hidden = false;
 }
@@ -85,6 +94,7 @@ function stopWebcam() {
   $('live').hidden = true;
 }
 $('webcam').addEventListener('click', async () => {
+  stopWebcam(); // never hold two camera streams
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
     $('video').srcObject = stream;
@@ -99,27 +109,38 @@ $('snap').addEventListener('click', () => {
   stopWebcam();
 });
 $('cancel').addEventListener('click', stopWebcam);
+window.addEventListener('pagehide', stopWebcam); // release the camera
 
 $('sensitivity').addEventListener('change', analyze);
 $('largest').addEventListener('change', analyze);
 
-async function showHistory() {
-  const rows = await history.all();
-  $('history').replaceChildren(...rows.reverse().map((r) => {
-    const li = document.createElement('li');
-    li.textContent = `${new Date(r.when).toLocaleString()}: ${dollars(r.cents)} (${r.number} coins)`;
-    return li;
-  }));
+// Storage can be blocked (some private windows). Counting still works without it.
+async function withHistory(action) {
+  try {
+    await action();
+    const rows = await history.all();
+    $('history').replaceChildren(...rows.reverse().map((r) => {
+      const li = document.createElement('li');
+      li.textContent = `${new Date(r.when).toLocaleString()}: ${dollars(r.cents)} (${r.number} coins)`;
+      return li;
+    }));
+  } catch (error) {
+    console.error(error);
+    $('history').textContent = 'Saved counts are not available in this browser window.';
+  }
 }
-$('save').addEventListener('click', async () => {
+$('save').addEventListener('click', () => withHistory(() => {
   const { number, cents } = tally(coins);
-  await history.save({ when: Date.now(), number, cents });
-  showHistory();
+  return history.save({ when: Date.now(), number, cents });
+}));
+$('clear').addEventListener('click', () => {
+  if (confirm('Delete all saved counts?')) withHistory(history.clear);
 });
-$('clear').addEventListener('click', async () => { await history.clear(); showHistory(); });
 
-showHistory();
+withHistory(() => {});
 cvReady().then(() => {
   $('status').textContent = 'Ready. Your photos stay on this device.';
   for (const id of ['upload', 'camera', 'webcam']) $(id).disabled = false;
+}).catch(() => {
+  $('status').textContent = 'The vision library did not load. Check your connection and reload.';
 });
