@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Coin Counter</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav><a href="index.html" aria-current="page">Count</a> <a href="how.html">How it works</a></nav>
+  <h1>Coin Counter</h1>
+  <p>Count a pile of US coins from one photo. Spread them on a plain sheet, shoot from straight above.</p>
+  <p id="status" role="status">Loading the vision library (about 10 MB, first visit only)...</p>
+
+  <div class="inputs">
+    <label class="button">Upload photo<input id="upload" type="file" accept="image/*" disabled></label>
+    <label class="button">Take photo<input id="camera" type="file" accept="image/*" capture="environment" disabled></label>
+    <button id="webcam" disabled>Use webcam</button>
+  </div>
+
+  <div id="live" hidden>
+    <video id="video" autoplay playsinline muted></video>
+    <div class="inputs"><button id="snap">Capture</button><button id="cancel">Cancel</button></div>
+  </div>
+
+  <section id="results" hidden>
+    <p class="total" id="total"></p>
+    <p id="breakdown"></p>
+    <canvas id="result"></canvas>
+    <p class="hint">Wrong label? Tap the coin to change it.</p>
+    <div class="controls">
+      <label>Largest silver coin in the photo
+        <select id="largest">
+          <option value="quarter">Quarter</option>
+          <option value="nickel">Nickel</option>
+          <option value="dime">Dime</option>
+        </select>
+      </label>
+      <label>Sensitivity (left finds more)
+        <input id="sensitivity" type="range" min="0.5" max="1.8" step="0.1" value="1">
+      </label>
+    </div>
+    <details><summary>Show the mask the computer sees</summary><canvas id="mask"></canvas></details>
+    <button id="save">Save this count</button>
+  </section>
+
+  <section>
+    <h2>Saved counts</h2>
+    <ul id="history"></ul>
+    <button id="clear">Clear saved counts</button>
+  </section>
+
+  <script async src="https://docs.opencv.org/4.10.0/opencv.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

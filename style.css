@@ -1,0 +1,18 @@
+:root { color-scheme: light dark; --line: #8886; }
+body { font-family: system-ui, sans-serif; max-width: 720px; margin: 0 auto; padding: 16px; line-height: 1.5; }
+nav a { margin-right: 16px; }
+nav a[aria-current] { font-weight: 700; }
+canvas, video, img { max-width: 100%; height: auto; display: block; border-radius: 8px; }
+[hidden] { display: none !important; }
+.inputs, .controls { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+button, .button, select { font: inherit; padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; background: Canvas; color: CanvasText; }
+.button input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.button:has(input:disabled), button:disabled { opacity: .5; cursor: default; }
+.button:focus-within { outline: 2px solid; }
+.controls label { display: flex; flex-direction: column; gap: 4px; }
+.total { font-size: 3rem; font-weight: 700; margin: 8px 0 0; }
+.hint { opacity: .7; margin-top: 4px; }
+table { border-collapse: collapse; width: 100%; }
+td, th { border: 1px solid var(--line); padding: 4px 8px; text-align: right; }
+td:first-child, th:first-child { text-align: left; }
+.table-wrap { overflow-x: auto; }

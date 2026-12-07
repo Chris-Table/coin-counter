@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How it works — Coin Counter</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav><a href="index.html">Count</a> <a href="how.html" aria-current="page">How it works</a></nav>
+  <h1>How it works</h1>
+  <ol>
+    <li><b>Pixel arithmetic, thresholding and masks:</b> the background color is read from the photo's edges. Every pixel's difference from it is thresholded into a black and white mask.</li>
+    <li><b>Contours, counting and shape measurement:</b> each white outline is measured. Round ones are coins; touching coins are split apart; other shapes are ignored.</li>
+    <li><b>Color segmentation (HSV):</b> copper-colored circles are pennies.</li>
+    <li><b>Size:</b> silver coins are named by diameter, compared with the largest one.</li>
+  </ol>
+
+  <h2>Test results</h2>
+  <p id="summary" role="status">Running the test set in your browser...</p>
+  <div class="table-wrap"><table id="table" hidden></table></div>
+  <h2>Where it gets it wrong</h2>
+  <div id="failures"><p>Waiting for results.</p></div>
+
+  <h2>Limits</h2>
+  <p>US pennies, nickels, dimes and quarters only. It needs a plain background and a top-down photo. It assumes the largest silver coin is a quarter unless you say otherwise. Check by hand before trusting it with money that matters.</p>
+
+  <script async src="https://docs.opencv.org/4.10.0/opencv.js"></script>
+  <script type="module" src="js/evaluate.js"></script>
+</body>
+</html>
