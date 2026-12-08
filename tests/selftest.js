@@ -40,6 +40,20 @@ function run([name, background, coins, extra]) {
   return `${pass ? 'PASS' : 'FAIL'}  ${name}: ${got.number} coins, ${got.cents}c (want ${want.number}, ${want.cents}c)`;
 }
 
+// A big merged shape must be reported, not silently ignored.
+function stackWarning() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1000;
+  canvas.height = 750;
+  const g = canvas.getContext('2d');
+  g.fillStyle = LIGHT;
+  g.fillRect(0, 0, 1000, 750);
+  box(g, 250, 150, 500, 450);
+  const { circles, skipped, mask } = findCoins(canvas);
+  mask.delete();
+  return `${skipped && !circles.length ? 'PASS' : 'FAIL'}  a stack is reported as not countable`;
+}
+
 cvReady()
-  .then(() => { document.getElementById('out').textContent = cases.map(run).join('\n'); })
+  .then(() => { document.getElementById('out').textContent = [...cases.map(run), stackWarning()].join('\n'); })
   .catch((e) => { document.getElementById('out').textContent = `FAIL  ${e.message || e}`; });

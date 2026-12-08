@@ -6,11 +6,14 @@ const $ = (id) => document.getElementById(id);
 const source = document.createElement('canvas'); // the untouched photo
 let coins = [];
 let hasPhoto = false;
+let skipped = false; // a large shape could not be read
 
 function analyze() {
   if (!hasPhoto) return;
   try {
-    const { circles, mask } = findCoins(source, Number($('sensitivity').value));
+    const found = findCoins(source, Number($('sensitivity').value));
+    const { circles, mask } = found;
+    skipped = found.skipped;
     cv.imshow($('mask'), mask);
     mask.delete();
     coins = nameCoins(source, circles, $('largest').value);
@@ -52,7 +55,8 @@ function draw() {
   $('total').textContent = dollars(t.cents);
   $('breakdown').textContent = t.number
     ? Object.entries(t.counts).map(([k, n]) => `${n} ${plural(k, n)}`).join(' · ')
-    : 'No coins found. Use a plain background, or move the sensitivity slider.';
+    : skipped ? 'No coins counted.' : 'No coins found. Use a plain background, or move the sensitivity slider.';
+  $('warning').hidden = !skipped;
   $('results').hidden = false;
 }
 

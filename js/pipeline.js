@@ -122,7 +122,8 @@ function coinsInContour(contour, minR) {
   return [{ x: m.m10 / m.m00, y: m.m01 / m.m00, r: Math.sqrt(area / Math.PI) }];
 }
 
-// Returns { circles: [{x, y, r}], mask: Mat }. The caller deletes the mask.
+// Returns { circles: [{x, y, r}], skipped, mask: Mat }. The caller deletes the mask.
+// `skipped` is true when a large shape could not be read as coins (a stack, a pile).
 export function findCoins(canvas, sensitivity = 1) {
   const rgba = cv.imread(canvas);
   const mask = makeMask(rgba, sensitivity);
@@ -132,12 +133,15 @@ export function findCoins(canvas, sensitivity = 1) {
     cv.findContours(mask, contours, hierarchy, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE);
     const minR = 0.02 * Math.max(canvas.width, canvas.height);
     const circles = [];
+    let skipped = false;
     for (let i = 0; i < contours.size(); i++) {
       const contour = contours.get(i); // a new Mat every call, so delete it
-      circles.push(...coinsInContour(contour, minR));
+      const found = coinsInContour(contour, minR);
+      if (!found.length && cv.contourArea(contour) > 0.05 * canvas.width * canvas.height) skipped = true;
+      circles.push(...found);
       contour.delete();
     }
-    return { circles, mask };
+    return { circles, skipped, mask };
   } finally {
     [rgba, contours, hierarchy].forEach((m) => m.delete());
   }

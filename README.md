@@ -1,6 +1,6 @@
 # Coin Counter
 
-Counts a pile of US coins from one photo and totals their value. Everything runs in the browser with OpenCV.js; photos never leave the device.
+Counts loose US coins from one photo and totals their value. Everything runs in the browser with OpenCV.js; photos never leave the device.
 
 **Who it is for:** someone who counts loose change by hand, such as a food-cart vendor closing out the day.
 
@@ -33,7 +33,7 @@ Code check: open http://localhost:8000/tests/selftest.html and every line should
 
 ## Limits
 
-US penny, nickel, dime and quarter only. Needs a plain background and a top-down photo. Assumes the largest silver coin is a quarter unless changed.
+US penny, nickel, dime and quarter only. Needs coins lying flat in one layer (stacks cannot be counted), a plain background and a top-down photo. Assumes the largest silver coin is a quarter unless changed.
 
 ## Credits
 
