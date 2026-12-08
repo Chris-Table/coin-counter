@@ -17,8 +17,11 @@ function analyze() {
     const { circles, mask } = found;
     skipped = found.skipped;
     cv.imshow($('mask'), mask);
-    pile = estimatePile(source, mask, circles);
-    mask.delete();
+    try {
+      pile = estimatePile(source, mask, circles);
+    } finally {
+      mask.delete();
+    }
     coins = nameCoins(source, circles, $('largest').value);
     draw();
     $('status').textContent = 'Ready. Your photos stay on this device.';

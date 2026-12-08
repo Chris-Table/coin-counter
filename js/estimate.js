@@ -21,7 +21,10 @@ function visibleCircles(gray, blob, box, minR, maxR) {
   const circles = [];
   for (let i = 0; i < found.cols; i++) {
     const [x, y, r] = found.data32F.slice(i * 3, i * 3 + 3);
-    if (blob.ucharAt(Math.round(y) + box.y, Math.round(x) + box.x)) circles.push({ r });
+    // A circle's center can round to just outside the box, so clamp it.
+    const px = Math.min(Math.round(x), box.width - 1) + box.x;
+    const py = Math.min(Math.round(y), box.height - 1) + box.y;
+    if (blob.ucharAt(py, px)) circles.push({ r });
   }
   roi.delete();
   found.delete();
@@ -64,28 +67,31 @@ export function estimatePile(canvas, mask, loose) {
   let coins = 0;
   let copper = 0;
   let total = 0;
-  for (let i = 0; i < contours.size(); i++) {
-    const contour = contours.get(i);
-    const area = cv.contourArea(contour);
-    // Only shapes the counter rejected, and big enough to hold two coins.
-    if (area > 1.5 * Math.PI * minR * minR && !coinsInContour(contour, 0.02 * side).length) {
-      const blob = cv.Mat.zeros(mask.rows, mask.cols, cv.CV_8UC1);
-      cv.drawContours(blob, contours, i, new cv.Scalar(255), -1);
-      const box = cv.boundingRect(contour);
-      const seen = visibleCircles(gray, blob, box, minR, maxR);
-      // No circle edges means it is probably not coins (a key, a phone).
-      if (seen.length >= 2) {
-        const r = looseR ?? median(seen.map((c) => c.r));
-        coins += Math.max(seen.length, Math.round(area / (Math.PI * r * r)));
-        const share = copperPixels(hsv, blob, box);
-        copper += share.copper;
-        total += share.total;
+  try {
+    for (let i = 0; i < contours.size(); i++) {
+      const contour = contours.get(i);
+      const area = cv.contourArea(contour);
+      // Only shapes the counter rejected, and big enough to hold two coins.
+      if (area > 1.5 * Math.PI * minR * minR && !coinsInContour(contour, 0.02 * side).length) {
+        const blob = cv.Mat.zeros(mask.rows, mask.cols, cv.CV_8UC1);
+        cv.drawContours(blob, contours, i, new cv.Scalar(255), -1);
+        const box = cv.boundingRect(contour);
+        const seen = visibleCircles(gray, blob, box, minR, maxR);
+        // No circle edges means it is probably not coins (a key, a phone).
+        if (seen.length >= 2) {
+          const r = looseR ?? median(seen.map((c) => c.r));
+          coins += Math.max(seen.length, Math.round(area / (Math.PI * r * r)));
+          const share = copperPixels(hsv, blob, box);
+          copper += share.copper;
+          total += share.total;
+        }
+        blob.delete();
       }
-      blob.delete();
+      contour.delete();
     }
-    contour.delete();
+  } finally { // free OpenCV memory even if something above fails
+    [rgba, gray, hsv, contours, hierarchy].forEach((m) => m.delete());
   }
-  [rgba, gray, hsv, contours, hierarchy].forEach((m) => m.delete());
   if (!coins) return null;
 
   const pennies = total ? copper / total : 0;
