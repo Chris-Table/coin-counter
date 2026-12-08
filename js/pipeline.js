@@ -115,7 +115,7 @@ function splitBlob(contour) {
 }
 
 // Returns the circle for one outline, several if coins touch, or none.
-function coinsInContour(contour, minR) {
+export function coinsInContour(contour, minR) {
   const area = cv.contourArea(contour);
   if (area < Math.PI * minR * minR) return []; // too small to be a coin
 

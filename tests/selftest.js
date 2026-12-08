@@ -1,6 +1,7 @@
 // Regression checks on drawn coins.
 import { cvReady, findCoins } from '../js/pipeline.js';
 import { COINS, nameCoins, tally } from '../js/coins.js';
+import { estimatePile } from '../js/estimate.js';
 
 const PAINT = { penny: '#a8623a', nickel: '#a9a9a4', dime: '#b4b4b0', quarter: '#9d9d99' };
 const LIGHT = '#ece9e2';
@@ -55,6 +56,43 @@ function stackWarning() {
   return `${skipped && !circles.length ? 'PASS' : 'FAIL'}  a stack is reported as not countable`;
 }
 
+// 25 overlapping coins must give an estimate; a key or odd shape must not.
+function pileCheck(name, draw, wantPile) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1000;
+  canvas.height = 750;
+  const g = canvas.getContext('2d');
+  g.fillStyle = LIGHT;
+  g.fillRect(0, 0, 1000, 750);
+  draw(g);
+  const { circles, mask } = findCoins(canvas);
+  const pile = estimatePile(canvas, mask, circles);
+  mask.delete();
+  const ok = wantPile ? pile && pile.low >= 10 && pile.low <= 30 && pile.high >= 25 : !pile;
+  return `${ok ? 'PASS' : 'FAIL'}  ${name}: ${pile ? `${pile.low}-${pile.high} coins` : 'no estimate'}, ${circles.length} counted`;
+}
+
+function dumped(g) {
+  for (let i = 0; i < 25; i++) { // 5 x 5 grid, closer than one coin width, slightly jittered
+    const type = Object.keys(PAINT)[i % 4];
+    g.beginPath();
+    g.arc(300 + (i % 5) * 78 + (i * 37) % 23, 200 + Math.floor(i / 5) * 78 + (i * 53) % 19,
+      COINS[type].mm * 2.5, 0, 2 * Math.PI);
+    g.fillStyle = PAINT[type];
+    g.fill();
+    g.lineWidth = 4;
+    g.strokeStyle = '#4a3a30';
+    g.stroke();
+  }
+}
+
+const extras = () => [
+  stackWarning(),
+  pileCheck('25 dumped coins', dumped, true),
+  pileCheck('an L-shaped object alone', (g) => { box(g, 300, 150, 120, 400); box(g, 300, 430, 400, 120); }, false),
+  pileCheck('a solid block', (g) => box(g, 250, 150, 500, 450), false),
+];
+
 cvReady()
-  .then(() => { document.getElementById('out').textContent = [...cases.map(run), stackWarning()].join('\n'); })
+  .then(() => { document.getElementById('out').textContent = [...cases.map(run), ...extras()].join('\n'); })
   .catch((e) => { document.getElementById('out').textContent = `FAIL  ${e.message || e}`; });

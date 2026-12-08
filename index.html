@@ -27,6 +27,11 @@
     <p class="total" id="total"></p>
     <p id="breakdown"></p>
     <p id="warning" role="alert" hidden><b>Part of this photo could not be counted.</b> Stacked or piled coins hide each other. Lay them flat in one layer and shoot from straight above.</p>
+    <div id="estimate" role="alert" hidden>
+      <p><b>Coins are overlapping, so this part is an estimate, not a count.</b> Coins hidden underneath cannot be seen. It is not included in the total above.</p>
+      <p id="pile"></p>
+      <p class="hint">Spread the coins into one layer for an exact count.</p>
+    </div>
     <canvas id="result"></canvas>
     <p class="hint">Wrong label? Tap the coin to change it.</p>
     <div class="controls">

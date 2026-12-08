@@ -13,6 +13,7 @@ export const COINS = {
 // A pixel is "copper" when its hue is orange-brown and it is clearly colored.
 // OpenCV hue runs 0-179, saturation 0-255.
 const COPPER = { hueMax: 25, hueWrap: 170, satMin: 80 };
+export const isCopper = (h, s) => (h <= COPPER.hueMax || h >= COPPER.hueWrap) && s >= COPPER.satMin;
 
 function copperShare(hsv, { x, y, r }) {
   let copper = 0;
@@ -22,9 +23,7 @@ function copperShare(hsv, { x, y, r }) {
     for (let px = Math.max(0, Math.floor(x - inner)); px < Math.min(hsv.cols, x + inner); px += 2) {
       if ((px - x) ** 2 + (py - y) ** 2 > inner * inner) continue;
       const i = (py * hsv.cols + px) * 3;
-      const h = hsv.data[i];
-      const s = hsv.data[i + 1];
-      if ((h <= COPPER.hueMax || h >= COPPER.hueWrap) && s >= COPPER.satMin) copper++;
+      if (isCopper(hsv.data[i], hsv.data[i + 1])) copper++;
       total++;
     }
   }

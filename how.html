@@ -14,6 +14,7 @@
     <li><b>Contours, counting and shape measurement:</b> each white outline is measured. Round ones are coins; touching coins are split apart; other shapes are ignored.</li>
     <li><b>Color segmentation (HSV):</b> copper-colored circles are pennies.</li>
     <li><b>Size:</b> silver coins are named by diameter, compared with the largest one.</li>
+    <li><b>Overlapping coins (estimate only):</b> a Hough circle transform finds visible coin edges, and the pile's area divided by one coin's area gives a rough range. It assumes about two layers at most and an even mix of silver coins.</li>
   </ol>
 
   <h2>Test results</h2>

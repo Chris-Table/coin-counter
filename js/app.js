@@ -1,12 +1,14 @@
 import { cvReady, toCanvas, findCoins } from './pipeline.js';
 import { COINS, nameCoins, tally, dollars } from './coins.js';
 import * as history from './history.js';
+import { estimatePile } from './estimate.js';
 
 const $ = (id) => document.getElementById(id);
 const source = document.createElement('canvas'); // the untouched photo
 let coins = [];
 let hasPhoto = false;
 let skipped = false; // a large shape could not be read
+let pile = null;     // rough estimate for overlapping coins
 
 function analyze() {
   if (!hasPhoto) return;
@@ -15,6 +17,7 @@ function analyze() {
     const { circles, mask } = found;
     skipped = found.skipped;
     cv.imshow($('mask'), mask);
+    pile = estimatePile(source, mask, circles);
     mask.delete();
     coins = nameCoins(source, circles, $('largest').value);
     draw();
@@ -55,8 +58,13 @@ function draw() {
   $('total').textContent = dollars(t.cents);
   $('breakdown').textContent = t.number
     ? Object.entries(t.counts).map(([k, n]) => `${n} ${plural(k, n)}`).join(' · ')
-    : skipped ? 'No coins counted.' : 'No coins found. Use a plain background and even lighting.';
-  $('warning').hidden = !skipped;
+    : skipped || pile ? 'No separate coins to count exactly.' : 'No coins found. Use a plain background and even lighting.';
+  $('warning').hidden = !skipped || Boolean(pile);
+  $('estimate').hidden = !pile;
+  if (pile) {
+    $('pile').textContent = `Roughly ${pile.low} to ${pile.high} more coins in the overlapping part, ` +
+      `about ${dollars(pile.lowCents)} to ${dollars(pile.highCents)}.`;
+  }
   $('results').hidden = false;
 }
 

@@ -11,6 +11,7 @@ Counts loose US coins from one photo and totals their value. Everything runs in 
 | Pixel arithmetic, thresholding and masks (Labs 01–02) | Separates coins from the background | `js/pipeline.js` |
 | Contours, counting and shape measurement (Lab 05) | Finds, counts, measures and splits coins | `js/pipeline.js` |
 | Color segmentation in HSV (Lab 03) | Tells copper pennies from silver coins | `js/coins.js` |
+| Hough circle transform and area measurement | Rough range for overlapping coins | `js/estimate.js` |
 
 Other files: `js/app.js` (page controls), `js/evaluate.js` (test-set scoring), `js/history.js` (saved counts in IndexedDB).
 
