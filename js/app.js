@@ -11,7 +11,7 @@ let skipped = false; // a large shape could not be read
 function analyze() {
   if (!hasPhoto) return;
   try {
-    const found = findCoins(source, Number($('sensitivity').value));
+    const found = findCoins(source);
     const { circles, mask } = found;
     skipped = found.skipped;
     cv.imshow($('mask'), mask);
@@ -55,7 +55,7 @@ function draw() {
   $('total').textContent = dollars(t.cents);
   $('breakdown').textContent = t.number
     ? Object.entries(t.counts).map(([k, n]) => `${n} ${plural(k, n)}`).join(' · ')
-    : skipped ? 'No coins counted.' : 'No coins found. Use a plain background, or move the sensitivity slider.';
+    : skipped ? 'No coins counted.' : 'No coins found. Use a plain background and even lighting.';
   $('warning').hidden = !skipped;
   $('results').hidden = false;
 }
@@ -115,7 +115,6 @@ $('snap').addEventListener('click', () => {
 $('cancel').addEventListener('click', stopWebcam);
 window.addEventListener('pagehide', stopWebcam); // release the camera
 
-$('sensitivity').addEventListener('change', analyze);
 $('largest').addEventListener('change', analyze);
 
 // Storage can be blocked (some private windows). Counting still works without it.

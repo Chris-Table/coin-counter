@@ -10,7 +10,7 @@
   <nav><a href="index.html">Count</a> <a href="how.html" aria-current="page">How it works</a></nav>
   <h1>How it works</h1>
   <ol>
-    <li><b>Pixel arithmetic, thresholding and masks:</b> the background color is read from the photo's edges. Every pixel's difference from it is thresholded into a black and white mask.</li>
+    <li><b>Pixel arithmetic, thresholding and masks:</b> the background color is read from the photo's edges. Every pixel's difference from it is thresholded into a black and white mask. Several thresholds are tried automatically, keeping the most coins that two neighboring settings agree on.</li>
     <li><b>Contours, counting and shape measurement:</b> each white outline is measured. Round ones are coins; touching coins are split apart; other shapes are ignored.</li>
     <li><b>Color segmentation (HSV):</b> copper-colored circles are pennies.</li>
     <li><b>Size:</b> silver coins are named by diameter, compared with the largest one.</li>

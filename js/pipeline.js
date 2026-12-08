@@ -5,6 +5,8 @@
 
 const MAX_SIDE = 1000;   // photos are shrunk to this before processing
 const ROUND_ENOUGH = 0.8; // circularity: 1.0 is a perfect circle
+// Multipliers on the threshold, most sensitive first. 1 is the standard setting.
+const SENSITIVITIES = [0.5, 0.65, 0.8, 1, 1.2, 1.4, 1.6, 1.8];
 
 export function cvReady(timeoutMs = 60000) {
   const deadline = Date.now() + timeoutMs;
@@ -44,8 +46,8 @@ function backgroundColor(rgba) {
   return samples.map((s) => s.sort((a, b) => a - b)[s.length >> 1]);
 }
 
-// Mask: white where a pixel differs from the background, black elsewhere.
-function makeMask(rgba, sensitivity) {
+// How different each pixel is from the background (0 = same).
+function differenceImage(rgba) {
   const bg = backgroundColor(rgba);
   const diff = new cv.Mat(rgba.rows, rgba.cols, cv.CV_8UC1);
   const d = rgba.data;
@@ -54,19 +56,26 @@ function makeMask(rgba, sensitivity) {
       Math.abs(d[i] - bg[0]), Math.abs(d[i + 1] - bg[1]), Math.abs(d[i + 2] - bg[2]));
   }
   cv.GaussianBlur(diff, diff, new cv.Size(5, 5), 0);
+  return diff;
+}
 
+// Otsu picks a threshold. It is capped low so faint silver coins on white
+// paper are not lost when darker objects are in the same photo.
+function baseThreshold(diff) {
+  const scratch = new cv.Mat();
+  const otsu = cv.threshold(diff, scratch, 0, 255, cv.THRESH_BINARY + cv.THRESH_OTSU);
+  scratch.delete();
+  return Math.min(Math.max(otsu, 25), 40);
+}
+
+// Mask: white where a pixel differs from the background, black elsewhere.
+function makeMask(diff, threshold) {
   const mask = new cv.Mat();
-  // Otsu picks a threshold. It is capped low so faint silver coins on white
-  // paper are not lost when darker objects are in the same photo.
-  const otsu = cv.threshold(diff, mask, 0, 255, cv.THRESH_BINARY + cv.THRESH_OTSU);
-  const t = Math.min(Math.max(otsu, 25), 40) * sensitivity;
-  cv.threshold(diff, mask, t, 255, cv.THRESH_BINARY);
-
+  cv.threshold(diff, mask, threshold, 255, cv.THRESH_BINARY);
   const kernel = cv.getStructuringElement(cv.MORPH_ELLIPSE, new cv.Size(5, 5));
   cv.morphologyEx(mask, mask, cv.MORPH_CLOSE, kernel); // fill small gaps
   cv.morphologyEx(mask, mask, cv.MORPH_OPEN, kernel);  // remove specks
   kernel.delete();
-  diff.delete();
   return mask;
 }
 
@@ -122,27 +131,50 @@ function coinsInContour(contour, minR) {
   return [{ x: m.m10 / m.m00, y: m.m01 / m.m00, r: Math.sqrt(area / Math.PI) }];
 }
 
-// Returns { circles: [{x, y, r}], skipped, mask: Mat }. The caller deletes the mask.
-// `skipped` is true when a large shape could not be read as coins (a stack, a pile).
-export function findCoins(canvas, sensitivity = 1) {
-  const rgba = cv.imread(canvas);
-  const mask = makeMask(rgba, sensitivity);
+// Reads every round shape in one mask.
+function readMask(mask) {
   const contours = new cv.MatVector();
   const hierarchy = new cv.Mat();
   try {
     cv.findContours(mask, contours, hierarchy, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE);
-    const minR = 0.02 * Math.max(canvas.width, canvas.height);
+    const minR = 0.02 * Math.max(mask.cols, mask.rows);
     const circles = [];
     let skipped = false;
     for (let i = 0; i < contours.size(); i++) {
       const contour = contours.get(i); // a new Mat every call, so delete it
       const found = coinsInContour(contour, minR);
-      if (!found.length && cv.contourArea(contour) > 0.05 * canvas.width * canvas.height) skipped = true;
+      if (!found.length && cv.contourArea(contour) > 0.05 * mask.cols * mask.rows) skipped = true;
       circles.push(...found);
       contour.delete();
     }
     return { circles, skipped, mask };
   } finally {
-    [rgba, contours, hierarchy].forEach((m) => m.delete());
+    [contours, hierarchy].forEach((m) => m.delete());
   }
+}
+
+// Picks the try with the most coins that a neighboring setting agrees with.
+// A count seen at only one setting is usually shadow or paper grain.
+function bestTry(tries) {
+  const agreed = tries.filter((t, i) => t.circles.length > 0 &&
+    [tries[i - 1], tries[i + 1]].some((o) => o?.circles.length === t.circles.length));
+  if (!agreed.length) return tries[SENSITIVITIES.indexOf(1)];
+  const most = Math.max(...agreed.map((t) => t.circles.length));
+  const winners = agreed.filter((t) => t.circles.length === most);
+  return winners[winners.length >> 1]; // the middle one is the safest
+}
+
+// Tries every sensitivity and keeps the best result.
+// Returns { circles: [{x, y, r}], skipped, mask: Mat }. The caller deletes the mask.
+// `skipped` is true when a large shape could not be read as coins (a stack, a pile).
+export function findCoins(canvas) {
+  const rgba = cv.imread(canvas);
+  const diff = differenceImage(rgba);
+  const base = baseThreshold(diff);
+  const tries = SENSITIVITIES.map((s) => readMask(makeMask(diff, base * s)));
+  const best = bestTry(tries);
+  for (const t of tries) if (t !== best) t.mask.delete();
+  rgba.delete();
+  diff.delete();
+  return best;
 }

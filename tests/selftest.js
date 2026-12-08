@@ -16,9 +16,10 @@ const cases = [
   ['a key in frame', LIGHT, spread, (g) => box(g, 650, 450, 260, 40)],
   ['an L-shaped object', LIGHT, spread, (g) => { box(g, 650, 400, 90, 280); box(g, 650, 590, 280, 90); }],
   ['empty sheet', LIGHT, []],
+  ['very faint coins', LIGHT, [['quarter', 300, 300], ['quarter', 600, 300]], null, '#d8d5ce'],
 ];
 
-function run([name, background, coins, extra]) {
+function run([name, background, coins, extra, paint]) {
   const canvas = document.createElement('canvas');
   canvas.width = 1000;
   canvas.height = 750;
@@ -26,7 +27,7 @@ function run([name, background, coins, extra]) {
   g.fillStyle = background;
   g.fillRect(0, 0, 1000, 750);
   for (const [type, x, y] of coins) {
-    g.fillStyle = PAINT[type];
+    g.fillStyle = paint || PAINT[type];
     g.beginPath();
     g.arc(x, y, COINS[type].mm * 2.5, 0, 2 * Math.PI);
     g.fill();
