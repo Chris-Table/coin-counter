@@ -35,10 +35,15 @@ function copperShare(hsv, { x, y, r }) {
 export function nameCoins(canvas, circles, largest = 'quarter') {
   const rgba = cv.imread(canvas);
   const hsv = new cv.Mat();
-  cv.cvtColor(rgba, hsv, cv.COLOR_RGBA2RGB);
-  cv.cvtColor(hsv, hsv, cv.COLOR_RGB2HSV);
-
-  const coins = circles.map((c) => ({ ...c, copper: copperShare(hsv, c) > 0.5 }));
+  let coins;
+  try {
+    cv.cvtColor(rgba, hsv, cv.COLOR_RGBA2RGB);
+    cv.cvtColor(hsv, hsv, cv.COLOR_RGB2HSV);
+    coins = circles.map((c) => ({ ...c, copper: copperShare(hsv, c) > 0.5 }));
+  } finally {
+    rgba.delete();
+    hsv.delete();
+  }
   const silver = coins.filter((c) => !c.copper);
   const mmPerPixel = silver.length
     ? COINS[largest].mm / (2 * Math.max(...silver.map((c) => c.r)))
@@ -50,8 +55,6 @@ export function nameCoins(canvas, circles, largest = 'quarter') {
     coin.type = ['dime', 'nickel', 'quarter'].reduce((best, t) =>
       Math.abs(COINS[t].mm - mm) < Math.abs(COINS[best].mm - mm) ? t : best);
   }
-  rgba.delete();
-  hsv.delete();
   return coins;
 }
 

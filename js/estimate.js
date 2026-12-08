@@ -16,18 +16,21 @@ const median = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
 function visibleCircles(gray, blob, box, minR, maxR) {
   const roi = gray.roi(box);
   const found = new cv.Mat();
-  cv.HoughCircles(roi, found, cv.HOUGH_GRADIENT, 1, 1.4 * minR, 80, 30,
-    Math.round(minR), Math.round(maxR));
   const circles = [];
-  for (let i = 0; i < found.cols; i++) {
-    const [x, y, r] = found.data32F.slice(i * 3, i * 3 + 3);
-    // A circle's center can round to just outside the box, so clamp it.
-    const px = Math.min(Math.round(x), box.width - 1) + box.x;
-    const py = Math.min(Math.round(y), box.height - 1) + box.y;
-    if (blob.ucharAt(py, px)) circles.push({ r });
+  try {
+    cv.HoughCircles(roi, found, cv.HOUGH_GRADIENT, 1, 1.4 * minR, 80, 30,
+      Math.round(minR), Math.round(maxR));
+    for (let i = 0; i < found.cols; i++) {
+      const [x, y, r] = found.data32F.slice(i * 3, i * 3 + 3);
+      // A circle's center can round to just outside the box, so clamp it.
+      const px = Math.min(Math.round(x), box.width - 1) + box.x;
+      const py = Math.min(Math.round(y), box.height - 1) + box.y;
+      if (blob.ucharAt(py, px)) circles.push({ r });
+    }
+  } finally {
+    roi.delete();
+    found.delete();
   }
-  roi.delete();
-  found.delete();
   return circles;
 }
 

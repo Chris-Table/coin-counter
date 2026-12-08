@@ -63,8 +63,12 @@ function differenceImage(rgba) {
 // paper are not lost when darker objects are in the same photo.
 function baseThreshold(diff) {
   const scratch = new cv.Mat();
-  const otsu = cv.threshold(diff, scratch, 0, 255, cv.THRESH_BINARY + cv.THRESH_OTSU);
-  scratch.delete();
+  let otsu;
+  try {
+    otsu = cv.threshold(diff, scratch, 0, 255, cv.THRESH_BINARY + cv.THRESH_OTSU);
+  } finally {
+    scratch.delete();
+  }
   return Math.min(Math.max(otsu, 25), 40);
 }
 
@@ -103,10 +107,13 @@ function splitBlob(contour) {
     const circles = [];
     for (let i = 0; i < parts.size(); i++) {
       const only = cv.Mat.zeros(blob.rows, blob.cols, cv.CV_8UC1);
-      cv.drawContours(only, parts, i, new cv.Scalar(255), -1);
-      const peak = cv.minMaxLoc(dist, only);
-      circles.push({ x: peak.maxLoc.x + box.x - 1, y: peak.maxLoc.y + box.y - 1, r: peak.maxVal });
-      only.delete();
+      try {
+        cv.drawContours(only, parts, i, new cv.Scalar(255), -1);
+        const peak = cv.minMaxLoc(dist, only);
+        circles.push({ x: peak.maxLoc.x + box.x - 1, y: peak.maxLoc.y + box.y - 1, r: peak.maxVal });
+      } finally {
+        only.delete();
+      }
     }
     return circles;
   } finally {
@@ -142,10 +149,13 @@ function readMask(mask) {
     let skipped = false;
     for (let i = 0; i < contours.size(); i++) {
       const contour = contours.get(i); // a new Mat every call, so delete it
-      const found = coinsInContour(contour, minR);
-      if (!found.length && cv.contourArea(contour) > 0.05 * mask.cols * mask.rows) skipped = true;
-      circles.push(...found);
-      contour.delete();
+      try {
+        const found = coinsInContour(contour, minR);
+        if (!found.length && cv.contourArea(contour) > 0.05 * mask.cols * mask.rows) skipped = true;
+        circles.push(...found);
+      } finally {
+        contour.delete();
+      }
     }
     return { circles, skipped, mask };
   } finally {
@@ -164,17 +174,33 @@ function bestTry(tries) {
   return winners[winners.length >> 1]; // the middle one is the safest
 }
 
-// Tries every sensitivity and keeps the best result.
-// Returns { circles: [{x, y, r}], skipped, mask: Mat }. The caller deletes the mask.
+// Tries every sensitivity and keeps the best result, unless the user picked a
+// threshold (how different from the background a pixel must be, 0-255).
+// Returns { circles: [{x, y, r}], skipped, threshold, mask: Mat }. The caller deletes the mask.
 // `skipped` is true when a large shape could not be read as coins (a stack, a pile).
-export function findCoins(canvas) {
+export function findCoins(canvas, { threshold = null } = {}) {
   const rgba = cv.imread(canvas);
-  const diff = differenceImage(rgba);
-  const base = baseThreshold(diff);
-  const tries = SENSITIVITIES.map((s) => readMask(makeMask(diff, base * s)));
-  const best = bestTry(tries);
-  for (const t of tries) if (t !== best) t.mask.delete();
-  rgba.delete();
-  diff.delete();
-  return best;
+  const tries = [];
+  let diff = null;
+  let best = null;
+  try {
+    diff = differenceImage(rgba);
+    const base = threshold === null ? baseThreshold(diff) : null;
+    const levels = threshold === null ? SENSITIVITIES.map((s) => base * s) : [threshold];
+    for (const level of levels) {
+      const mask = makeMask(diff, level);
+      try {
+        tries.push({ ...readMask(mask), threshold: Math.round(level) });
+      } catch (error) {
+        mask.delete();
+        throw error;
+      }
+    }
+    best = threshold === null ? bestTry(tries) : tries[0];
+    return best;
+  } finally {
+    for (const t of tries) if (t !== best) t.mask.delete();
+    diff?.delete();
+    rgba.delete();
+  }
 }

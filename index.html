@@ -34,6 +34,7 @@
     </div>
     <canvas id="result"></canvas>
     <p class="hint">Wrong label? Tap the coin to change it.</p>
+    <p class="hint" id="timing"></p>
     <div class="controls">
       <label>Largest silver coin in the photo
         <select id="largest">
@@ -43,17 +44,35 @@
         </select>
       </label>
     </div>
-    <details><summary>Show the mask the computer sees</summary><canvas id="mask"></canvas></details>
+    <details>
+      <summary>Advanced: threshold and mask</summary>
+      <p><label><input type="checkbox" id="auto" checked> Choose the threshold automatically</label></p>
+      <p><label for="threshold">Minimum color difference from the background: <b id="thresholdValue"></b></label>
+        <input type="range" id="threshold" min="5" max="150" step="1" value="30" disabled></p>
+      <p class="hint">Lower picks up fainter things. Changing it recounts and drops your label corrections.</p>
+      <p>The mask the computer sees:</p>
+      <canvas id="mask"></canvas>
+    </details>
     <button id="save">Save this count</button>
   </section>
 
   <section>
     <h2>Saved counts</h2>
+    <p id="storage" role="status"></p>
     <ul id="history"></ul>
-    <button id="clear">Clear saved counts</button>
+    <div class="inputs">
+      <button id="export" disabled>Export (JSON file)</button>
+      <button id="clear">Clear saved counts</button>
+    </div>
+    <div id="saved" hidden>
+      <p id="comparison"></p>
+      <canvas id="savedCanvas"></canvas>
+    </div>
   </section>
+  <p class="hint" id="offline" role="status"></p>
 
-  <script async src="https://docs.opencv.org/4.10.0/opencv.js"></script>
+  <script async src="vendor/opencv.js"></script>
   <script type="module" src="js/app.js"></script>
+  <script type="module" src="js/offline.js"></script>
 </body>
 </html>

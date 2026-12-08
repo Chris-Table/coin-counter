@@ -3,7 +3,8 @@
 *.pem
 __pycache__/
 .netlify/
-.claude/
+.claude/settings.local.json
+.claude/launch.json
 .DS_Store
 Thumbs.db
 # phone originals: convert to JPG first

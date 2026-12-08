@@ -86,7 +86,29 @@ function dumped(g) {
   }
 }
 
+// A manual threshold must be used as given.
+function manualThreshold(name, threshold, wanted) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1000;
+  canvas.height = 750;
+  const g = canvas.getContext('2d');
+  g.fillStyle = LIGHT;
+  g.fillRect(0, 0, 1000, 750);
+  g.fillStyle = '#d8d5ce'; // two very faint coins
+  for (const x of [300, 600]) {
+    g.beginPath();
+    g.arc(x, 300, 60, 0, 2 * Math.PI);
+    g.fill();
+  }
+  const found = findCoins(canvas, { threshold });
+  found.mask.delete();
+  const ok = found.circles.length === wanted && found.threshold === threshold;
+  return `${ok ? 'PASS' : 'FAIL'}  ${name}: ${found.circles.length} coins at threshold ${found.threshold}`;
+}
+
 const extras = () => [
+  manualThreshold('low manual threshold finds faint coins', 10, 2),
+  manualThreshold('high manual threshold ignores them', 100, 0),
   stackWarning(),
   pileCheck('25 dumped coins', dumped, true),
   pileCheck('an L-shaped object alone', (g) => { box(g, 300, 150, 120, 400); box(g, 300, 430, 400, 120); }, false),

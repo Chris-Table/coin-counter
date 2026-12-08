@@ -1,14 +1,14 @@
 [build]
   publish = "."
 
-# The Content-Security-Policy lets the page load code only from this site and
-# from OpenCV, and lets it send data nowhere else.
+# The Content-Security-Policy lets the page load code only from this site, and
+# lets it send data nowhere else.
 # 'unsafe-eval' is required: OpenCV.js builds functions at startup and will not
 # load without it. Inline scripts stay blocked.
 [[headers]]
   for = "/*"
   [headers.values]
-    Content-Security-Policy = "default-src 'none'; script-src 'self' https://docs.opencv.org 'wasm-unsafe-eval' 'unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    Content-Security-Policy = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self' blob:; connect-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     X-Content-Type-Options = "nosniff"
     X-Frame-Options = "DENY"
     Referrer-Policy = "no-referrer"

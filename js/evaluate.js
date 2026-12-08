@@ -43,11 +43,13 @@ async function main() {
     let img;
     try { img = await load(`tests/${label.file}`); } catch { continue; }
     const canvas = toCanvas(img, document.createElement('canvas'));
+    const started = performance.now();
     const { circles, mask } = findCoins(canvas);
     mask.delete();
     const got = tally(nameCoins(canvas, circles));
+    const ms = performance.now() - started;
     const want = tally(Object.keys(COINS).flatMap((t) => Array(label[t] || 0).fill({ type: t })));
-    results.push({ ...label, got, want, src: img.src });
+    results.push({ ...label, got, want, ms, src: img.src });
   }
 
   const n = results.length;
@@ -57,9 +59,10 @@ async function main() {
   const valueRight = results.filter((r) => r.got.cents === r.want.cents).length;
   const countError = results.reduce((a, r) => a + Math.abs(r.got.number - r.want.number), 0) / n;
   const centsError = results.reduce((a, r) => a + Math.abs(r.got.cents - r.want.cents), 0) / n;
+  const medianMs = Math.round(results.map((r) => r.ms).sort((a, b) => a - b)[n >> 1]);
   $('summary').textContent =
     `${n} test photos. Correct coin count: ${pct(countRight)}. Correct dollar total: ${pct(valueRight)}. ` +
-    `Average error: ${countError.toFixed(2)} coins, ${dollars(centsError)}.` +
+    `Average error: ${countError.toFixed(2)} coins, ${dollars(centsError)}. Median processing time: ${medianMs} ms.` +
     (n < labels.length ? ` ${labels.length - n} listed photos failed to load.` : '');
 
   $('table').append(
